@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+<meta name="theme-color" content="#0f1923"/>
+<meta name="description" content="TextileFlow Pro - Department Tracker"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<title>TextileFlow Pro</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0f1923;font-family:'DM Sans',sans-serif;color:#E2EAF4}
+::-webkit-scrollbar{width:4px;height:4px}::-webkit-scrollbar-thumb{background:#2D4A6B;border-radius:4px}
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}
+@keyframes ring{0%{transform:rotate(0)}20%{transform:rotate(15deg)}40%{transform:rotate(-15deg)}60%{transform:rotate(10deg)}80%{transform:rotate(-10deg)}100%{transform:rotate(0)}}
+.card{transition:transform 0.12s;cursor:pointer}.card:active{transform:scale(0.98)}
+input,select,textarea{font-family:'DM Sans',sans-serif}
+.bell-ring{animation:ring 0.6s ease;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState,useEffect,useCallback,useRef}=React;
+
+const TEAM_MEMBERS=[
+  {id:"admin1",name:"Abhay Tomar",role:"Admin",dept:"admin",pin:"0000"},
+  {id:"m1",name:"Mithlesh Verma (CB2)",role:"Merchant",dept:"merchant",pin:"1111"},
+  {id:"m2",name:"Urmila (Urban)",role:"Merchant",dept:"merchant",pin:"1122"},
+  {id:"s1",name:"Anuj Mishra",role:"Sourcing",dept:"sourcing",pin:"2211"},
+  {id:"s2",name:"Abhay",role:"Sourcing",dept:"sourcing",pin:"2222"},
+  {id:"fs1",name:"Mahinder",role:"Fabric Store",dept:"fabric_store",pin:"3300"},
+  {id:"ts1",name:"Shayam",role:"Trims Store",dept:"trims_store",pin:"3400"},
+  {id:"cut1",name:"Ajay Jha",role:"Cutting Master",dept:"cutting",pin:"3311"},
+  {id:"sti1",name:"Ram Bhushan",role:"Stitching Master",dept:"stitching",pin:"3322"},
+  {id:"fin1",name:"Arun",role:"Finishing Incharge",dept:"finishing",pin:"3333"},
+  {id:"was1",name:"Swapan",role:"Washing Incharge",dept:"washing",pin:"3344"},
+  {id:"emb1",name:"Sunil",role:"Embroidery/Print",dept:"embroidery",pin:"3355"},
+  {id:"pak1",name:"Rajeev Mishra",role:"Packing Incharge",dept:"packing",pin:"3366"},
+];
+
+const STAGES=[
+  {id:"buyer_order",label:"Buyer Order Received",dept:"merchant",icon:"📋",jobwork:false},
+  {id:"order_confirm",label:"Order Confirmation",dept:"merchant",icon:"✅",jobwork:false},
+  {id:"tech_pack",label:"Tech Pack / BOM",dept:"merchant",icon:"📐",jobwork:false},
+  {id:"consumption",label:"Style & Consumption Sheet",dept:"merchant",icon:"📊",jobwork:false},
+  {id:"buyer_approval",label:"Buyer Sample Approval",dept:"merchant",icon:"👍",jobwork:false},
+  {id:"sourcing_fabric",label:"Fabric Sourcing",dept:"sourcing",icon:"🧵",jobwork:false},
+  {id:"sourcing_trim",label:"Trim & Accessory",dept:"sourcing",icon:"🔘",jobwork:false},
+  {id:"lab_dip",label:"Lab Dip / Strike Off",dept:"sourcing",icon:"🎨",jobwork:false},
+  {id:"fabric_received",label:"Fabric Received in Store",dept:"fabric_store",icon:"📥",jobwork:false},
+  {id:"fabric_issued",label:"Fabric Issued to Cutting",dept:"fabric_store",icon:"📤",jobwork:false},
+  {id:"trims_received",label:"Trims Received in Store",dept:"trims_store",icon:"📥",jobwork:false},
+  {id:"trims_issued",label:"Trims Issued to Floor",dept:"trims_store",icon:"📤",jobwork:false},
+  {id:"cutting",label:"Cutting",dept:"cutting",icon:"✂️",jobwork:false},
+  {id:"cutting_check",label:"Cut Panel Checking",dept:"cutting",icon:"🔎",jobwork:false},
+  {id:"embroidery",label:"Embroidery / Print",dept:"embroidery",icon:"🖨️",jobwork:true},
+  {id:"stitching",label:"Stitching / Sewing",dept:"stitching",icon:"🪡",jobwork:false},
+  {id:"stitching_check",label:"Stitching QC Check",dept:"stitching",icon:"🔍",jobwork:false},
+  {id:"washing",label:"Washing",dept:"washing",icon:"🌊",jobwork:true},
+  {id:"finishing",label:"Finishing",dept:"finishing",icon:"✨",jobwork:false},
+  {id:"checking",label:"Final Checking / Mending",dept:"finishing",icon:"👁️",jobwork:false},
+  {id:"ironing",label:"Ironing / Pressing",dept:"packing",icon:"🔥",jobwork:false},
+  {id:"tagging",label:"Tagging & Labelling",dept:"packing",icon:"🏷️",jobwork:false},
+  {id:"packing",label:"Packing",dept:"packing",icon:"📦",jobwork:false},
+  {id:"carton_packing",label:"Carton Packing & Sealing",dept:"packing",icon:"📫",jobwork:false},
+  {id:"qc_inline",label:"Inline QC",dept:"quality",icon:"📋",jobwork:false},
+  {id:"qc_final",label:"Final QC / AQL",dept:"quality",icon:"📊",jobwork:false},
+  {id:"dispatch",label:"Dispatch / Shipment",dept:"logistics",icon:"🚢",jobwork:false},
+];
+
+const DEPTS={
+  merchant:{label:"Merchant",color:"#FF6B35",icon:"📋"},
+  sourcing:{label:"Sourcing",color:"#4ECDC4",icon:"🧵"},
+  fabric_store:{label:"Fabric Store",color:"#60A5FA",icon:"🏪"},
+  trims_store:{label:"Trims Store",color:"#A78BFA",icon:"🔘"},
+  cutting:{label:"Cutting",color:"#F87171",icon:"✂️"},
+  embroidery:{label:"Embroidery",color:"#F472B6",icon:"🖨️"},
+  stitching:{label:"Stitching",color:"#34D399",icon:"🪡"},
+  washing:{label:"Washing",color:"#38BDF8",icon:"🌊"},
+  finishing:{label:"Finishing",color:"#FBBF24",icon:"✨"},
+  packing:{label:"Packing",color:"#C084FC",icon:"📦"},
+  quality:{label:"QC",color:"#FFD93D",icon:"🔍"},
+  logistics:{label:"Logistics",color:"#94A3B8",icon:"🚢"},
+  admin:{label:"Admin",color:"#FF6B35",icon:"👑"},
+};
+
+const STATUS_OPTIONS=[
+  {id:"pending",label:"Pending",emoji:"⏳",color:"#94A3B8",bg:"rgba(148,163,184,0.15)"},
+  {id:"inprogress",label:"In Progress",emoji:"🔵",color:"#3B82F6",bg:"rgba(59,130,246,0.15)"},
+  {id:"delayed",label:"Delayed",emoji:"🔴",color:"#EF4444",bg:"rgba(239,68,68,0.15)"},
+  {id:"done",label:"Done ✓",emoji:"🟢",color:"#22C55E",bg:"rgba(34,197,94,0.15)"},
+];
+
+const BLANK_STAGE={status:"pending",assignee:"",startDate:"",endDate:"",notes:"",updatedBy:"",updatedAt:"",
+  actualQty:"",fabricReceived:"",fabricIssued:"",fabricBalance:"",
+  trimsReceived:"",trimsIssued:"",trimsBalance:"",vendor:"",jwQty:"",jwReceived:""};
+
+const makeBlankStages=()=>Object.fromEntries(STAGES.map(s=>[s.id,{...BLANK_STAGE}]));
+const totalProgress=o=>{const d=Object.values(o.stages||{}).filter(s=>s.status==="done").length;return Math.round((d/STAGES.length)*100);};
+const daysLeft=d=>Math.ceil((new Date(d)-new Date())/(864e5));
+const nowStr=()=>new Date().toLocaleString("en-IN",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});
+const calcTotal=(perPc,qty)=>{const v=parseFloat(perPc),q=parseInt(qty);if(!v||!q)return null;return(v*q);};
+const fmt=n=>n==null?"-":Number(n).toLocaleString("en-IN",{maximumFractionDigits:2});
+
+// Get next stage after given stageId
+const getNextStage=(stageId)=>{const idx=STAGES.findIndex(s=>s.id===stageId);return idx>=0&&idx<STAGES.length-1?STAGES[idx+1]:null;};
+
+const STORAGE_KEY="textileflow_v4_orders";
+const NOTIF_KEY="textileflow_v4_notifs";
+const loadStorage=k=>{try{const d=localStorage.getItem(k);return d?JSON.parse(d):null;}catch(e){return null;}};
+const saveStorage=(k,d)=>{try{localStorage.setItem(k,JSON.stringify(d));}catch(e){}};
+
+function App(){
+  const [user,setUser]=useState(null);
+  const [orders,setOrders]=useState([]);
+  const [notifications,setNotifications]=useState([]);
+  const [showNotifs,setShowNotifs]=useState(false);
+  const [view,setView]=useState("dashboard");
+  const [selOrder,setSelOrder]=useState(null);
+  const [editData,setEditData]=useState(null);
+  const [newOrderForm,setNOF]=useState(false);
+  const [newOrder,setNewOrder]=useState({buyer:"",poNo:"",styleNo:"",styleName:"",qty:"",shipDate:""});
+  const [toast,setToast]=useState(null);
+  const [consumpModal,setConsumpModal]=useState(false);
+  const [consumpItems,setConsumpItems]=useState([]);
+  const [perfModal,setPerfModal]=useState(null);
+  const [loginName,setLoginName]=useState("");
+  const [loginPin,setLoginPin]=useState("");
+  const [loginErr,setLoginErr]=useState("");
+  const bellRef=useRef(null);
+
+  useEffect(()=>{
+    if(!user)return;
+    const saved=loadStorage(STORAGE_KEY);
+    if(saved)setOrders(saved);
+    else{
+      const seed=[{id:"ORD-001",buyer:"Sample Buyer",poNo:"PO-001",styleNo:"ST-001",styleName:"Sample Style",qty:1000,shipDate:"2026-08-30",createdAt:"2026-06-01",stages:makeBlankStages(),consumption:[]}];
+      setOrders(seed);saveStorage(STORAGE_KEY,seed);
+    }
+    const notifs=loadStorage(NOTIF_KEY)||[];
+    setNotifications(notifs);
+  },[user]);
+
+  const saveOrders=useCallback((updated)=>{setOrders(updated);saveStorage(STORAGE_KEY,updated);},[]);
+
+  const addNotification=(msg,orderId,stageId)=>{
+    const notif={id:Date.now(),msg,orderId,stageId,time:nowStr(),read:false};
+    setNotifications(prev=>{const upd=[notif,...prev].slice(0,50);saveStorage(NOTIF_KEY,upd);return upd;});
+    if(bellRef.current){bellRef.current.classList.remove("bell-ring");void bellRef.current.offsetWidth;bellRef.current.classList.add("bell-ring");}
+    // Browser notification
+    if("Notification" in window&&Notification.permission==="granted"){new Notification("TextileFlow Pro 🧶",{body:msg,icon:"data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧶</text></svg>"});}
+    else if("Notification" in window&&Notification.permission!=="denied"){Notification.requestPermission().then(p=>{if(p==="granted")new Notification("TextileFlow Pro 🧶",{body:msg});});}
+  };
+
+  const showToast=(msg,type="success")=>{setToast({msg,type});setTimeout(()=>setToast(null),3500);};
+  const isAdmin=user?.dept==="admin";
+  const teamColor=DEPTS[user?.dept]?.color||"#FF6B35";
+  const myDeptStages=()=>isAdmin?STAGES:STAGES.filter(s=>s.dept===user?.dept);
+  const blankItem=()=>({id:Date.now(),type:"fabric",name:"",color:"",perPc:"",unit:"mtrs"});
+  const unreadCount=notifications.filter(n=>!n.read).length;
+
+  // My relevant notifications
+  const myNotifs=notifications.filter(n=>{
+    if(isAdmin)return true;
+    const nextStage=STAGES.find(s=>s.id===n.stageId);
+    return nextStage&&nextStage.dept===user?.dept;
+  });
+
+  const hasShortage=o=>{
+    if(!o.consumption?.length)return false;
+    return o.consumption.some(item=>{
+      const total=calcTotal(item.perPc,o.qty)||0;
+      if(item.type==="trim"){const issued=parseFloat(o.stages?.trims_issued?.trimsIssued||0);return total>0&&issued<total;}
+      const issued=parseFloat(o.stages?.fabric_issued?.fabricIssued||0);return total>0&&issued<total;
+    });
+  };
+
+  const handleLogin=()=>{
+    const f=TEAM_MEMBERS.find(m=>m.name===loginName&&m.pin===loginPin);
+    if(f){
+      setUser(f);setLoginErr("");
+      if("Notification" in window&&Notification.permission==="default")Notification.requestPermission();
+    }else setLoginErr("Galat naam ya PIN!");
+  };
+
+  const createOrder=()=>{
+    if(!newOrder.buyer||!newOrder.poNo||!newOrder.styleNo||!newOrder.qty||!newOrder.shipDate)return;
+    const id="ORD-"+String(orders.length+1).padStart(3,"0");
+    // Each order gets its own empty consumption array - NOT shared
+    const o={...newOrder,id,qty:parseInt(newOrder.qty),createdAt:new Date().toISOString().split("T")[0],stages:makeBlankStages(),consumption:[]};
+    saveOrders([...orders,o]);setNOF(false);setNewOrder({buyer:"",poNo:"",styleNo:"",styleName:"",qty:"",shipDate:""});
+    showToast("Order "+id+" ban gaya! 🎉");
+  };
+
+  const saveStage=()=>{
+    if(!editData)return;
+    const{orderId,stageId,stage}=editData;
+    const prevOrder=orders.find(o=>o.id===orderId);
+    const prevStatus=prevOrder?.stages?.[stageId]?.status;
+    const newStatus=stage.status;
+    const updated=orders.map(o=>o.id!==orderId?o:{...o,stages:{...o.stages,[stageId]:{...stage,updatedBy:user.name,updatedAt:nowStr()}}});
+    saveOrders(updated);
+    // AUTO ALERT — if stage just became "done", notify next stage dept
+    if(prevStatus!=="done"&&newStatus==="done"){
+      const nextStage=getNextStage(stageId);
+      const currentStage=STAGES.find(s=>s.id===stageId);
+      const order=orders.find(o=>o.id===orderId);
+      if(nextStage&&order){
+        const nextDept=DEPTS[nextStage.dept];
+        const msg=`✅ ${currentStage?.label} DONE ho gaya!\n🔔 Ab ${nextDept?.label} ki baari hai!\nOrder: ${order.id} | PO: ${order.poNo} | Style: ${order.styleNo}`;
+        addNotification(msg,orderId,nextStage.id);
+        showToast("🔔 Alert bheja gaya: "+nextDept?.label+" ko!","info");
+      }
+    }
+    setEditData(null);showToast("Saved! ✅");
+  };
+
+  const saveConsumption=()=>{
+    // Save consumption ONLY for this specific order (consumpModal = orderId)
+    saveOrders(orders.map(o=>o.id!==consumpModal?o:{...o,consumption:[...consumpItems]}));
+    setConsumpModal(false);showToast("Consumption save ho gaya! ✅");
+  };
+
+  const markNotifsRead=()=>{
+    const upd=notifications.map(n=>({...n,read:true}));
+    setNotifications(upd);saveStorage(NOTIF_KEY,upd);
+  };
+
+  const selOrderObj=orders.find(o=>o.id===selOrder);
+  const TYPES=[{id:"fabric",label:"Fabric",color:"#60A5FA",unit:"mtrs"},{id:"lining",label:"Lining",color:"#34D399",unit:"mtrs"},{id:"interlining",label:"Interlining",color:"#FBBF24",unit:"mtrs"},{id:"trim",label:"Trim",color:"#A78BFA",unit:"pcs"}];
+
+  // Performance data for an order
+  const getPerfData=o=>{
+    return myDeptStages().filter(s=>o.stages?.[s.id]).map(s=>{
+      const st=o.stages[s.id];
+      const target=o.qty||0;
+      const actual=parseInt(st.actualQty||0);
+      const pct=target>0?Math.min(100,Math.round((actual/target)*100)):0;
+      return{stage:s,st,target,actual,pct,status:st.status};
+    });
+  };
+
+  if(!user)return(
+    <div style={{minHeight:"100vh",background:"linear-gradient(135deg,#0f1923,#1a2d42)",display:"flex",alignItems:"center",justifyContent:"center",padding:16}}>
+      <div style={{width:"100%",maxWidth:400}}>
+        <div style={{textAlign:"center",marginBottom:28}}>
+          <div style={{fontSize:52,marginBottom:8}}>🧶</div>
+          <div style={{fontFamily:"'Playfair Display',serif",fontSize:26,color:"#fff",fontWeight:700}}>TextileFlow Pro</div>
+          <div style={{color:"#64748B",fontSize:12,letterSpacing:2,textTransform:"uppercase",marginTop:4}}>Department Tracker</div>
+        </div>
+        <div style={{background:"rgba(255,255,255,0.05)",border:"1px solid rgba(255,255,255,0.1)",borderRadius:20,padding:24}}>
+          <label style={{fontSize:11,color:"#94A3B8",fontWeight:700,display:"block",marginBottom:6}}>APNA NAAM CHUNIYE</label>
+          <select value={loginName} onChange={e=>setLoginName(e.target.value)} style={{width:"100%",background:"rgba(255,255,255,0.07)",border:"1px solid rgba(255,255,255,0.12)",borderRadius:10,padding:"12px 14px",color:loginName?"#fff":"#64748B",fontSize:14,outline:"none",marginBottom:14}}>
+            <option value="">— Naam select karo —</option>
+            {TEAM_MEMBERS.map(m=><option key={m.id} value={m.name} style={{background:"#1a2d42"}}>{m.name} — {m.role}</option>)}
+          </select>
+          <label style={{fontSize:11,color:"#94A3B8",fontWeight:700,display:"block",marginBottom:6}}>4-DIGIT PIN</label>
+          <input type="password" maxLength={4} value={loginPin} onChange={e=>setLoginPin(e.target.value)} onKeyDown={e=>e.key==="Enter"&&handleLogin()} placeholder="••••" style={{width:"100%",background:"rgba(255,255,255,0.07)",border:"1px solid rgba(255,255,255,0.12)",borderRadius:10,padding:"14px",color:"#fff",fontSize:22,letterSpacing:10,outline:"none",textAlign:"center",marginBottom:14}}/>
+          {loginErr&&<div style={{color:"#EF4444",fontSize:13,marginBottom:12,textAlign:"center"}}>⚠️ {loginErr}</div>}
+          <button onClick={handleLogin} style={{width:"100%",background:"linear-gradient(135deg,#FF6B35,#FF8C42)",border:"none",borderRadius:12,color:"#fff",padding:14,fontWeight:700,fontSize:16,cursor:"pointer"}}>Login →</button>
+          <div style={{marginTop:16,background:"rgba(0,0,0,0.2)",borderRadius:10,padding:12}}>
+            <div style={{fontSize:10,color:"#64748B",fontWeight:700,marginBottom:6}}>📋 ALL PINS:</div>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:3}}>
+              {TEAM_MEMBERS.map(m=><div key={m.id} style={{fontSize:10,color:"#475569"}}>{m.name.split(" ")[0]}: <span style={{color:DEPTS[m.dept]?.color,fontWeight:700}}>{m.pin}</span></div>)}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
+  return(
+    <div style={{minHeight:"100vh",background:"#0f1923",paddingBottom:80}}>
+      {toast&&<div style={{position:"fixed",bottom:90,left:"50%",transform:"translateX(-50%)",zIndex:9999,background:toast.type==="error"?"#EF4444":toast.type==="info"?"#3B82F6":"#22C55E",color:"#fff",padding:"11px 22px",borderRadius:30,fontWeight:700,fontSize:13,whiteSpace:"nowrap",boxShadow:"0 8px 32px rgba(0,0,0,0.5)",animation:"fadeUp 0.2s",maxWidth:"90vw",textAlign:"center"}}>{toast.msg}</div>}
+
+      {/* HEADER */}
+      <div style={{background:"rgba(255,255,255,0.03)",borderBottom:"1px solid rgba(255,255,255,0.07)",padding:"10px 14px",display:"flex",alignItems:"center",justifyContent:"space-between",position:"sticky",top:0,zIndex:100,backdropFilter:"blur(10px)"}}>
+        <div style={{display:"flex",alignItems:"center",gap:8}}>
+          <div style={{width:32,height:32,borderRadius:9,background:`linear-gradient(135deg,${teamColor},#FFD93D)`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:16}}>🧶</div>
+          <div><div style={{fontFamily:"'Playfair Display',serif",fontSize:15,fontWeight:700,color:"#fff",lineHeight:1}}>TextileFlow Pro</div><div style={{fontSize:9,color:"#64748B",letterSpacing:1}}>LIVE TRACKER</div></div>
+        </div>
+        <div style={{display:"flex",alignItems:"center",gap:8}}>
+          {/* Bell */}
+          <div style={{position:"relative",cursor:"pointer"}} onClick={()=>{setShowNotifs(!showNotifs);if(!showNotifs)markNotifsRead();}}>
+            <span ref={bellRef} style={{fontSize:20}}>🔔</span>
+            {unreadCount>0&&<div style={{position:"absolute",top:-4,right:-4,background:"#EF4444",color:"#fff",borderRadius:99,width:16,height:16,fontSize:9,fontWeight:700,display:"flex",alignItems:"center",justifyContent:"center"}}>{unreadCount}</div>}
+          </div>
+          <div style={{background:teamColor+"22",border:`1px solid ${teamColor}44`,borderRadius:20,padding:"3px 9px",fontSize:11,color:teamColor,fontWeight:700}}>{DEPTS[user.dept]?.icon} {user.name.split(" ")[0]}</div>
+          <button onClick={()=>setUser(null)} style={{background:"rgba(255,255,255,0.06)",border:"none",borderRadius:7,color:"#94A3B8",padding:"4px 9px",cursor:"pointer",fontSize:11}}>Logout</button>
+        </div>
+      </div>
+
+      {/* NOTIFICATIONS PANEL */}
+      {showNotifs&&(
+        <div style={{position:"fixed",top:56,right:8,zIndex:300,width:310,maxWidth:"95vw",background:"#1a2d42",border:"1px solid rgba(255,255,255,0.12)",borderRadius:16,boxShadow:"0 8px 32px rgba(0,0,0,0.6)",maxHeight:420,overflowY:"auto",animation:"fadeUp 0.2s"}}>
+          <div style={{padding:"12px 14px",borderBottom:"1px solid rgba(255,255,255,0.08)",display:"flex",justifyContent:"space-between",alignItems:"center",position:"sticky",top:0,background:"#1a2d42"}}>
+            <span style={{fontWeight:700,fontSize:14}}>🔔 Alerts</span>
+            <button onClick={()=>setShowNotifs(false)} style={{background:"none",border:"none",color:"#94A3B8",cursor:"pointer",fontSize:16}}>✕</button>
+          </div>
+          {myNotifs.length===0?<div style={{padding:"20px",textAlign:"center",color:"#475569",fontSize:12}}>Koi alert nahi abhi</div>
+          :myNotifs.slice(0,20).map((n,i)=>(
+            <div key={n.id} onClick={()=>{setSelOrder(n.orderId);setView("orders");setShowNotifs(false);}} style={{padding:"10px 14px",borderBottom:"1px solid rgba(255,255,255,0.05)",cursor:"pointer",background:n.read?"transparent":"rgba(59,130,246,0.08)"}}>
+              <div style={{fontSize:12,color:"#E2EAF4",lineHeight:1.5,whiteSpace:"pre-line"}}>{n.msg}</div>
+              <div style={{fontSize:10,color:"#475569",marginTop:4}}>🕐 {n.time}</div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div style={{padding:"14px 12px",maxWidth:720,margin:"0 auto"}}>
+
+        {/* DASHBOARD */}
+        {view==="dashboard"&&(
+          <div style={{animation:"fadeUp 0.3s"}}>
+            <div style={{background:`linear-gradient(135deg,${teamColor}22,rgba(255,255,255,0.02))`,border:`1px solid ${teamColor}33`,borderRadius:16,padding:"14px 16px",marginBottom:16}}>
+              <div style={{fontSize:12,color:teamColor,fontWeight:700}}>{DEPTS[user.dept]?.icon} {user.role}</div>
+              <div style={{fontSize:18,fontWeight:700,marginTop:2}}>Namaste, {user.name.split(" ")[0]}! 👋</div>
+              <div style={{fontSize:11,color:"#64748B",marginTop:2}}>{new Date().toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</div>
+            </div>
+            {/* My pending alerts */}
+            {myNotifs.filter(n=>!n.read).length>0&&(
+              <div style={{background:"rgba(59,130,246,0.1)",border:"1px solid rgba(59,130,246,0.3)",borderRadius:12,padding:"10px 14px",marginBottom:14,cursor:"pointer"}} onClick={()=>{setShowNotifs(true);markNotifsRead();}}>
+                <div style={{fontSize:12,fontWeight:700,color:"#60A5FA"}}>🔔 {myNotifs.filter(n=>!n.read).length} naya alert hai!</div>
+                <div style={{fontSize:11,color:"#94A3B8",marginTop:2}}>Tap karke dekho</div>
+              </div>
+            )}
+            {isAdmin&&<div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:10,marginBottom:16}}>
+              {[{label:"Orders",value:orders.length,icon:"📋",color:"#FF6B35"},{label:"Active",value:orders.filter(o=>totalProgress(o)>0&&totalProgress(o)<100).length,icon:"⚙️",color:"#3B82F6"},{label:"Delayed",value:orders.reduce((a,o)=>a+Object.values(o.stages||{}).filter(s=>s.status==="delayed").length,0),icon:"⚠️",color:"#EF4444"}].map((k,i)=>(
+                <div key={i} style={{background:"rgba(255,255,255,0.04)",border:`1px solid ${k.color}33`,borderRadius:14,padding:"12px 10px",textAlign:"center"}}>
+                  <div style={{fontSize:20}}>{k.icon}</div><div style={{fontSize:22,fontWeight:800,color:k.color}}>{k.value}</div><div style={{fontSize:10,color:"#64748B"}}>{k.label}</div>
+                </div>
+              ))}
+            </div>}
+            <div style={{fontSize:11,fontWeight:700,color:"#64748B",marginBottom:10,textTransform:"uppercase",letterSpacing:1}}>Orders</div>
+            {orders.map(o=>{
+              const pct=totalProgress(o),days=daysLeft(o.shipDate),hasDelay=Object.values(o.stages||{}).some(s=>s.status==="delayed"),shortage=hasShortage(o);
+              const active=STAGES.find(s=>o.stages?.[s.id]?.status==="inprogress");
+              return(
+                <div key={o.id} className="card" onClick={()=>{setSelOrder(o.id);setView("orders");}} style={{background:"rgba(255,255,255,0.04)",border:`1px solid ${hasDelay||shortage?"rgba(239,68,68,0.4)":"rgba(255,255,255,0.08)"}`,borderRadius:14,padding:"14px",marginBottom:10}}>
+                  <div style={{display:"flex",justifyContent:"space-between",marginBottom:8}}>
+                    <div>
+                      <div style={{fontSize:10,color:"#FF6B35",fontWeight:700}}>{o.id}</div>
+                      <div style={{fontSize:15,fontWeight:700}}>{o.buyer}</div>
+                      <div style={{fontSize:11,color:"#60A5FA",fontWeight:600}}>PO: {o.poNo||"—"} &nbsp;|&nbsp; Style: {o.styleNo||"—"}</div>
+                      <div style={{fontSize:11,color:"#64748B"}}>{o.styleName} · {o.qty?.toLocaleString()} pcs</div>
+                    </div>
+                    <div style={{textAlign:"right"}}>
+                      <div style={{fontSize:24,fontWeight:800,color:pct===100?"#22C55E":"#FF6B35"}}>{pct}%</div>
+                      <div style={{fontSize:11,background:days<14?"rgba(239,68,68,0.15)":"rgba(34,197,94,0.1)",color:days<14?"#EF4444":"#22C55E",borderRadius:20,padding:"2px 8px",fontWeight:600}}>{days}d left</div>
+                    </div>
+                  </div>
+                  <div style={{background:"rgba(255,255,255,0.08)",borderRadius:99,height:5,overflow:"hidden",marginBottom:5}}><div style={{width:pct+"%",height:"100%",background:hasDelay?"#EF4444":"linear-gradient(90deg,#FF6B35,#FFD93D)",borderRadius:99,transition:"width 0.5s"}}/></div>
+                  <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:4}}>
+                    {active&&<span style={{fontSize:10,color:"#64748B"}}>⚡ {active.label}</span>}
+                    {hasDelay&&<span style={{fontSize:10,color:"#EF4444",fontWeight:600}}>⚠️ Delayed</span>}
+                    {shortage&&<span style={{fontSize:10,color:"#F87171",fontWeight:700,background:"rgba(239,68,68,0.1)",borderRadius:6,padding:"1px 6px"}}>🚨 Shortage!</span>}
+                  </div>
+                </div>
+              );
+            })}
+            {isAdmin&&<button onClick={()=>setNOF(true)} style={{width:"100%",background:"linear-gradient(135deg,#FF6B35,#FF8C42)",border:"none",borderRadius:14,color:"#fff",padding:14,fontWeight:700,fontSize:15,cursor:"pointer",marginTop:6}}>+ Naya Order Banao</button>}
+          </div>
+        )}
+
+        {/* ORDER DETAIL */}
+        {view==="orders"&&selOrderObj&&(()=>{
+          const o=selOrderObj,pct=totalProgress(o),shortage=hasShortage(o);
+          const myStages=myDeptStages();
+          // Material summary
+          const fabricRequired=o.consumption?.filter(c=>["fabric","lining","interlining"].includes(c.type)).reduce((sum,c)=>sum+(calcTotal(c.perPc,o.qty)||0),0)||0;
+          const fabricIssued=parseFloat(o.stages?.fabric_issued?.fabricIssued||0);
+          const fabricBalance=fabricRequired-fabricIssued;
+          const trimsRequired=o.consumption?.filter(c=>c.type==="trim").reduce((sum,c)=>sum+(calcTotal(c.perPc,o.qty)||0),0)||0;
+          const trimsIssued=parseFloat(o.stages?.trims_issued?.trimsIssued||0);
+          const trimsBalance=trimsRequired-trimsIssued;
+          return(
+            <div style={{animation:"fadeUp 0.3s"}}>
+              <div style={{display:"flex",gap:8,marginBottom:12,alignItems:"center"}}>
+                <button onClick={()=>setSelOrder(null)} style={{background:"rgba(255,255,255,0.07)",border:"none",color:"#94A3B8",borderRadius:8,padding:"6px 14px",cursor:"pointer",fontSize:12}}>← Wapas</button>
+                <button onClick={()=>setPerfModal(o.id)} style={{background:"rgba(255,107,53,0.15)",border:"1px solid rgba(255,107,53,0.3)",color:"#FF6B35",borderRadius:8,padding:"6px 14px",cursor:"pointer",fontSize:12,fontWeight:700}}>📊 Performance</button>
+              </div>
+
+              {/* Order header */}
+              <div style={{background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.09)",borderRadius:16,padding:"14px",marginBottom:14}}>
+                <div style={{fontSize:10,color:"#FF6B35",fontWeight:700}}>{o.id}</div>
+                <div style={{fontSize:18,fontWeight:700,margin:"3px 0"}}>{o.buyer}</div>
+                <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:8}}>
+                  <span style={{fontSize:12,background:"rgba(96,165,250,0.15)",color:"#60A5FA",borderRadius:8,padding:"3px 10px",fontWeight:700}}>PO: {o.poNo||"—"}</span>
+                  <span style={{fontSize:12,background:"rgba(255,107,53,0.15)",color:"#FF6B35",borderRadius:8,padding:"3px 10px",fontWeight:700}}>Style: {o.styleNo||"—"}</span>
+                  {o.styleName&&<span style={{fontSize:12,color:"#94A3B8",padding:"3px 4px"}}>{o.styleName}</span>}
+                </div>
+                <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:8,marginBottom:10}}>
+                  {[["Target Qty",o.qty?.toLocaleString()+" pcs"],["Ship Date",o.shipDate],["Days Left",daysLeft(o.shipDate)+"d"]].map(([l,v])=>(
+                    <div key={l} style={{background:"rgba(255,255,255,0.05)",borderRadius:10,padding:"7px 10px"}}><div style={{fontSize:9,color:"#64748B"}}>{l}</div><div style={{fontSize:12,fontWeight:700}}>{v}</div></div>
+                  ))}
+                </div>
+
+                {/* MATERIAL SUMMARY — Required vs Received vs Balance */}
+                {o.consumption?.length>0&&(
+                  <div style={{marginBottom:10}}>
+                    {fabricRequired>0&&(
+                      <div style={{background:"rgba(96,165,250,0.08)",border:`1px solid ${fabricBalance>0?"rgba(239,68,68,0.4)":"rgba(34,197,94,0.3)"}`,borderRadius:10,padding:"10px 12px",marginBottom:8}}>
+                        <div style={{fontSize:10,color:"#60A5FA",fontWeight:700,marginBottom:8}}>🧵 FABRIC — Required vs Received</div>
+                        {o.consumption.filter(c=>["fabric","lining","interlining"].includes(c.type)).map((item,i)=>{
+                          const req=calcTotal(item.perPc,o.qty)||0;
+                          const issued=i===0?fabricIssued:0;
+                          const bal=req-issued;
+                          const tc=TYPES.find(t=>t.id===item.type)?.color||"#60A5FA";
+                          return(
+                            <div key={i} style={{marginBottom:8,padding:"6px 8px",background:"rgba(255,255,255,0.04)",borderRadius:8,borderLeft:`3px solid ${tc}`}}>
+                              <div style={{fontSize:11,fontWeight:700,marginBottom:4}}>{item.name}{item.color?` (${item.color})`:""}</div>
+                              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:4}}>
+                                <div style={{textAlign:"center",background:"rgba(59,130,246,0.1)",borderRadius:6,padding:"4px"}}>
+                                  <div style={{fontSize:9,color:"#64748B"}}>Required</div>
+                                  <div style={{fontSize:12,fontWeight:700,color:"#60A5FA"}}>{fmt(req)}</div>
+                                  <div style={{fontSize:9,color:"#64748B"}}>{item.unit}</div>
+                                </div>
+                                <div style={{textAlign:"center",background:"rgba(34,197,94,0.1)",borderRadius:6,padding:"4px"}}>
+                                  <div style={{fontSize:9,color:"#64748B"}}>Issued</div>
+                                  <div style={{fontSize:12,fontWeight:700,color:"#22C55E"}}>{fmt(fabricIssued)}</div>
+                                  <div style={{fontSize:9,color:"#64748B"}}>{item.unit}</div>
+                                </div>
+                                <div style={{textAlign:"center",background:bal>0?"rgba(239,68,68,0.1)":"rgba(34,197,94,0.1)",borderRadius:6,padding:"4px",border:`1px solid ${bal>0?"rgba(239,68,68,0.3)":"rgba(34,197,94,0.3)"}`}}>
+                                  <div style={{fontSize:9,color:"#64748B"}}>Balance</div>
+                                  <div style={{fontSize:12,fontWeight:700,color:bal>0?"#EF4444":"#22C55E"}}>{fmt(Math.abs(bal))}</div>
+                                  <div style={{fontSize:9,color:bal>0?"#EF4444":"#22C55E"}}>{bal>0?"Pending":"OK ✓"}</div>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                    {trimsRequired>0&&(
+                      <div style={{background:"rgba(167,139,250,0.08)",border:`1px solid ${trimsBalance>0?"rgba(239,68,68,0.4)":"rgba(34,197,94,0.3)"}`,borderRadius:10,padding:"10px 12px",marginBottom:8}}>
+                        <div style={{fontSize:10,color:"#A78BFA",fontWeight:700,marginBottom:8}}>🔘 TRIMS — Required vs Received</div>
+                        {o.consumption.filter(c=>c.type==="trim").map((item,i)=>{
+                          const req=calcTotal(item.perPc,o.qty)||0;
+                          const issued=i===0?trimsIssued:0;
+                          const bal=req-issued;
+                          return(
+                            <div key={i} style={{marginBottom:6,padding:"6px 8px",background:"rgba(255,255,255,0.04)",borderRadius:8,borderLeft:"3px solid #A78BFA"}}>
+                              <div style={{fontSize:11,fontWeight:700,marginBottom:4}}>{item.name}</div>
+                              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:4}}>
+                                <div style={{textAlign:"center",background:"rgba(59,130,246,0.1)",borderRadius:6,padding:"4px"}}><div style={{fontSize:9,color:"#64748B"}}>Required</div><div style={{fontSize:12,fontWeight:700,color:"#A78BFA"}}>{fmt(req)}</div><div style={{fontSize:9,color:"#64748B"}}>pcs</div></div>
+                                <div style={{textAlign:"center",background:"rgba(34,197,94,0.1)",borderRadius:6,padding:"4px"}}><div style={{fontSize:9,color:"#64748B"}}>Issued</div><div style={{fontSize:12,fontWeight:700,color:"#22C55E"}}>{fmt(trimsIssued)}</div><div style={{fontSize:9,color:"#64748B"}}>pcs</div></div>
+                                <div style={{textAlign:"center",background:bal>0?"rgba(239,68,68,0.1)":"rgba(34,197,94,0.1)",borderRadius:6,padding:"4px",border:`1px solid ${bal>0?"rgba(239,68,68,0.3)":"rgba(34,197,94,0.3)"}`}}><div style={{fontSize:9,color:"#64748B"}}>Balance</div><div style={{fontSize:12,fontWeight:700,color:bal>0?"#EF4444":"#22C55E"}}>{fmt(Math.abs(bal))}</div><div style={{fontSize:9,color:bal>0?"#EF4444":"#22C55E"}}>{bal>0?"Pending":"OK ✓"}</div></div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                    {shortage&&<div style={{background:"rgba(239,68,68,0.1)",border:"1px solid rgba(239,68,68,0.3)",borderRadius:10,padding:"8px 12px",marginBottom:8}}><div style={{fontSize:12,color:"#EF4444",fontWeight:700}}>🚨 Material Shortage! Store se material pending hai.</div></div>}
+                    {(user.dept==="merchant"||isAdmin)&&<button onClick={()=>{setConsumpItems(o.consumption?.length?[...o.consumption]:[blankItem()]);setConsumpModal(o.id);}} style={{width:"100%",background:"rgba(96,165,250,0.1)",border:"1px dashed rgba(96,165,250,0.4)",color:"#60A5FA",borderRadius:10,padding:"8px",fontSize:11,cursor:"pointer",fontWeight:700}}>✏️ Consumption Edit Karo</button>}
+                  </div>
+                )}
+                {!o.consumption?.length&&(user.dept==="merchant"||isAdmin)&&(
+                  <button onClick={()=>{setConsumpItems([blankItem()]);setConsumpModal(o.id);}} style={{width:"100%",background:"rgba(96,165,250,0.1)",border:"1px dashed rgba(96,165,250,0.4)",color:"#60A5FA",borderRadius:10,padding:"10px",fontSize:12,cursor:"pointer",fontWeight:700,marginBottom:10}}>📊 + Consumption Sheet Add Karo</button>
+                )}
+                <div style={{background:"rgba(255,255,255,0.06)",borderRadius:10,height:6,overflow:"hidden"}}><div style={{width:pct+"%",height:"100%",background:"linear-gradient(90deg,#FF6B35,#FFD93D)",borderRadius:99}}/></div>
+                <div style={{display:"flex",justifyContent:"space-between",fontSize:10,color:"#64748B",marginTop:4}}><span>Overall Progress</span><span style={{color:"#FF6B35",fontWeight:700}}>{pct}%</span></div>
+              </div>
+
+              <div style={{fontSize:11,fontWeight:700,color:"#64748B",marginBottom:10,textTransform:"uppercase",letterSpacing:1}}>{isAdmin?"Saare Stages":DEPTS[user.dept]?.label+" — Mera Kaam"}</div>
+              {myStages.map(stage=>{
+                const st=o.stages?.[stage.id]||BLANK_STAGE,statusObj=STATUS_OPTIONS.find(s=>s.id===st.status)||STATUS_OPTIONS[0],dc=DEPTS[stage.dept]?.color||"#888";
+                const target=o.qty||0,actual=parseInt(st.actualQty||0),pctStage=target>0?Math.min(100,Math.round((actual/target)*100)):0;
+                const nextStg=getNextStage(stage.id);
+                return(
+                  <div key={stage.id} style={{background:"rgba(255,255,255,0.03)",border:"1px solid rgba(255,255,255,0.07)",borderRadius:13,padding:"12px 13px",marginBottom:9,borderLeft:`3px solid ${dc}`}}>
+                    <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start"}}>
+                      <div style={{flex:1}}>
+                        <div style={{display:"flex",alignItems:"center",gap:5,marginBottom:5,flexWrap:"wrap"}}>
+                          <span style={{fontSize:16}}>{stage.icon}</span>
+                          <span style={{fontSize:13,fontWeight:700}}>{stage.label}</span>
+                          {isAdmin&&<span style={{fontSize:9,background:dc+"22",color:dc,borderRadius:6,padding:"2px 6px",fontWeight:700}}>{DEPTS[stage.dept]?.label}</span>}
+                          {stage.jobwork&&<span style={{fontSize:9,background:"rgba(244,114,182,0.15)",color:"#F472B6",borderRadius:6,padding:"2px 6px",fontWeight:700}}>🏭 JW</span>}
+                        </div>
+                        <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center",marginBottom:6}}>
+                          <span style={{fontSize:11,background:statusObj.bg,color:statusObj.color,borderRadius:20,padding:"3px 9px",fontWeight:600,border:`1px solid ${statusObj.color}44`}}>{statusObj.emoji} {statusObj.label}</span>
+                          {st.assignee&&<span style={{fontSize:11,color:"#94A3B8"}}>👤 {st.assignee}</span>}
+                        </div>
+                        {/* QTY: Target vs Actual */}
+                        {(st.actualQty||st.status==="inprogress"||st.status==="done")&&(
+                          <div style={{background:"rgba(255,255,255,0.04)",borderRadius:8,padding:"7px 10px",marginBottom:6}}>
+                            <div style={{display:"flex",justifyContent:"space-between",fontSize:10,color:"#64748B",marginBottom:4}}>
+                              <span>Target: <b style={{color:"#E2EAF4"}}>{fmt(target)} pcs</b></span>
+                              <span>Actual: <b style={{color:pctStage>=100?"#22C55E":pctStage>=50?"#FFD93D":"#F87171"}}>{fmt(actual)} pcs</b></span>
+                              <span style={{color:pctStage>=100?"#22C55E":pctStage>=50?"#FFD93D":"#F87171",fontWeight:700}}>{pctStage}%</span>
+                            </div>
+                            <div style={{background:"rgba(255,255,255,0.08)",borderRadius:99,height:5,overflow:"hidden"}}>
+                              <div style={{width:pctStage+"%",height:"100%",background:pctStage>=100?"#22C55E":pctStage>=50?"#FFD93D":"#F87171",borderRadius:99,transition:"width 0.4s"}}/>
+                            </div>
+                          </div>
+                        )}
+                        {stage.dept==="fabric_store"&&(st.fabricReceived||st.fabricIssued)&&<div style={{marginTop:4,fontSize:11,color:"#60A5FA"}}>{st.fabricReceived&&<span>📥 Recd: {st.fabricReceived} mtrs &nbsp;</span>}{st.fabricIssued&&<span>📤 Issued: {st.fabricIssued} mtrs</span>}{st.fabricBalance&&<span> · Bal: {st.fabricBalance} mtrs</span>}</div>}
+                        {stage.dept==="trims_store"&&(st.trimsReceived||st.trimsIssued)&&<div style={{marginTop:4,fontSize:11,color:"#A78BFA"}}>{st.trimsReceived&&<span>📥 Recd: {st.trimsReceived} &nbsp;</span>}{st.trimsIssued&&<span>📤 Issued: {st.trimsIssued}</span>}{st.trimsBalance&&<span> · Bal: {st.trimsBalance}</span>}</div>}
+                        {stage.jobwork&&st.vendor&&<div style={{fontSize:11,color:"#F472B6",marginTop:4}}>🏭 {st.vendor}{st.jwQty?` · Sent: ${st.jwQty}`:""}{st.jwReceived?` · Back: ${st.jwReceived}`:""}</div>}
+                        {st.notes&&<div style={{fontSize:11,color:"#EF4444",marginTop:4}}>📌 {st.notes}</div>}
+                        {st.updatedBy&&<div style={{fontSize:9,color:"#475569",marginTop:3}}>🕐 {st.updatedBy} · {st.updatedAt}</div>}
+                        {(st.startDate||st.endDate)&&<div style={{fontSize:10,color:"#64748B",marginTop:3}}>{st.startDate&&`📅 ${st.startDate}`}{st.endDate&&`  🎯 ${st.endDate}`}</div>}
+                        {/* Next stage info */}
+                        {st.status==="done"&&nextStg&&<div style={{fontSize:10,color:"#22C55E",marginTop:4}}>✅ Done → 🔔 Alert bheja: {DEPTS[nextStg.dept]?.label}</div>}
+                      </div>
+                      <button onClick={()=>setEditData({orderId:o.id,stageId:stage.id,stage:{...st}})} style={{background:`${dc}22`,border:`1px solid ${dc}55`,color:dc,borderRadius:8,padding:"6px 12px",fontSize:11,cursor:"pointer",fontWeight:700,flexShrink:0,marginLeft:8}}>Update</button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })()}
+
+        {/* ORDERS LIST */}
+        {view==="orders"&&!selOrderObj&&(
+          <div style={{animation:"fadeUp 0.3s"}}>
+            <div style={{fontSize:11,fontWeight:700,color:"#64748B",marginBottom:12,textTransform:"uppercase",letterSpacing:1}}>Saare Orders</div>
+            {orders.map(o=>(
+              <div key={o.id} className="card" onClick={()=>setSelOrder(o.id)} style={{background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.08)",borderRadius:14,padding:"13px",marginBottom:10}}>
+                <div style={{display:"flex",justifyContent:"space-between"}}><div><div style={{fontSize:10,color:"#FF6B35",fontWeight:700}}>{o.id}</div><div style={{fontSize:15,fontWeight:700}}>{o.buyer}</div><div style={{fontSize:11,color:"#60A5FA",fontWeight:600}}>PO: {o.poNo||"—"} | Style: {o.styleNo||"—"}</div><div style={{fontSize:11,color:"#64748B"}}>{o.styleName} · {o.qty?.toLocaleString()} pcs</div>{hasShortage(o)&&<div style={{fontSize:10,color:"#EF4444",fontWeight:700,marginTop:2}}>🚨 Shortage!</div>}</div><div style={{fontSize:22,fontWeight:800,color:"#FF6B35"}}>{totalProgress(o)}%</div></div>
+                <div style={{background:"rgba(255,255,255,0.08)",borderRadius:99,height:4,overflow:"hidden",marginTop:8}}><div style={{width:totalProgress(o)+"%",height:"100%",background:"linear-gradient(90deg,#FF6B35,#FFD93D)",borderRadius:99}}/></div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* MY WORK */}
+        {view==="mywork"&&(
+          <div style={{animation:"fadeUp 0.3s"}}>
+            <div style={{fontSize:11,fontWeight:700,color:"#64748B",marginBottom:12,textTransform:"uppercase",letterSpacing:1}}>{DEPTS[user.dept]?.icon} Mera Kaam</div>
+            {myNotifs.filter(n=>!n.read).length>0&&(
+              <div style={{background:"rgba(59,130,246,0.1)",border:"1px solid rgba(59,130,246,0.3)",borderRadius:12,padding:"10px 14px",marginBottom:14}}>
+                <div style={{fontSize:12,fontWeight:700,color:"#60A5FA"}}>🔔 Naya Alert — Tumhari Baari!</div>
+                {myNotifs.filter(n=>!n.read).slice(0,3).map((n,i)=><div key={i} style={{fontSize:11,color:"#94A3B8",marginTop:4,whiteSpace:"pre-line"}}>{n.msg}</div>)}
+              </div>
+            )}
+            {(()=>{
+              const items=[];
+              orders.forEach(o=>{myDeptStages().forEach(s=>{const st=o.stages?.[s.id];if(st&&st.status!=="done")items.push({order:o,stage:s,st});});});
+              if(!items.length)return<div style={{textAlign:"center",padding:"50px 20px",color:"#475569",fontSize:16}}>🎉 Sab kaam complete hai!</div>;
+              return items.map(({order,stage,st},i)=>{
+                const statusObj=STATUS_OPTIONS.find(s=>s.id===st.status)||STATUS_OPTIONS[0],dc=DEPTS[stage.dept]?.color||"#888";
+                const target=order.qty||0,actual=parseInt(st.actualQty||0),pctS=target>0?Math.min(100,Math.round((actual/target)*100)):0;
+                return<div key={i} style={{background:"rgba(255,255,255,0.04)",border:`1px solid ${st.status==="delayed"?"rgba(239,68,68,0.4)":"rgba(255,255,255,0.08)"}`,borderRadius:13,padding:"13px",marginBottom:10,borderLeft:`3px solid ${dc}`}}>
+                  <div style={{fontSize:10,color:"#FF6B35",fontWeight:700,marginBottom:1}}>{order.id} · {order.buyer}</div>
+                  <div style={{fontSize:10,color:"#60A5FA",marginBottom:4}}>PO: {order.poNo} | Style: {order.styleNo}</div>
+                  <div style={{fontSize:14,fontWeight:700,marginBottom:6}}>{stage.icon} {stage.label}</div>
+                  {/* Mini qty bar */}
+                  <div style={{background:"rgba(255,255,255,0.06)",borderRadius:8,padding:"6px 8px",marginBottom:6}}>
+                    <div style={{display:"flex",justifyContent:"space-between",fontSize:10,marginBottom:3}}>
+                      <span style={{color:"#64748B"}}>Target: <b style={{color:"#E2EAF4"}}>{fmt(target)}</b></span>
+                      <span style={{color:"#64748B"}}>Done: <b style={{color:pctS>=100?"#22C55E":"#FFD93D"}}>{fmt(actual)}</b></span>
+                      <span style={{color:pctS>=100?"#22C55E":"#FFD93D",fontWeight:700}}>{pctS}%</span>
+                    </div>
+                    <div style={{background:"rgba(255,255,255,0.08)",borderRadius:99,height:4,overflow:"hidden"}}><div style={{width:pctS+"%",height:"100%",background:pctS>=100?"#22C55E":"#FFD93D",borderRadius:99}}/></div>
+                  </div>
+                  <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+                    <span style={{fontSize:11,background:statusObj.bg,color:statusObj.color,borderRadius:20,padding:"3px 9px",fontWeight:600}}>{statusObj.emoji} {statusObj.label}</span>
+                    <button onClick={()=>{setSelOrder(order.id);setEditData({orderId:order.id,stageId:stage.id,stage:{...st}});setView("orders");}} style={{background:`linear-gradient(135deg,${dc},${dc}99)`,border:"none",borderRadius:8,color:"#fff",padding:"7px 14px",fontSize:12,cursor:"pointer",fontWeight:700}}>Update →</button>
+                  </div>
+                  {st.notes&&<div style={{fontSize:11,color:"#EF4444",marginTop:6}}>📌 {st.notes}</div>}
+                </div>;
+              });
+            })()}
+          </div>
+        )}
+
+        {/* KANBAN */}
+        {view==="kanban"&&(
+          <div style={{animation:"fadeUp 0.3s"}}>
+            <div style={{fontSize:11,fontWeight:700,color:"#64748B",marginBottom:12,textTransform:"uppercase",letterSpacing:1}}>Kanban Board</div>
+            {STATUS_OPTIONS.filter(s=>s.id!=="pending").map(s=>{
+              const cards=[];
+              orders.forEach(o=>{myDeptStages().forEach(st=>{if(o.stages?.[st.id]?.status===s.id)cards.push({order:o,stage:st,data:o.stages[st.id]});});});
+              return<div key={s.id} style={{marginBottom:18}}>
+                <div style={{display:"flex",alignItems:"center",gap:7,marginBottom:8}}><div style={{width:9,height:9,borderRadius:"50%",background:s.color}}/><span style={{fontWeight:700,color:s.color,fontSize:13}}>{s.label}</span><span style={{background:s.color+"22",color:s.color,borderRadius:99,padding:"1px 8px",fontSize:10,fontWeight:700}}>{cards.length}</span></div>
+                {!cards.length?<div style={{color:"#475569",fontSize:11,padding:"6px 10px"}}>Koi kaam nahi</div>
+                :cards.map(({order,stage,data},i)=>{
+                  const target=order.qty||0,actual=parseInt(data.actualQty||0),pctS=target>0?Math.min(100,Math.round((actual/target)*100)):0;
+                  return<div key={i} className="card" onClick={()=>{setSelOrder(order.id);setView("orders");}} style={{background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.08)",borderRadius:11,padding:"11px 13px",marginBottom:7,borderLeft:`3px solid ${DEPTS[stage.dept]?.color||"#888"}`}}>
+                    <div style={{fontSize:10,color:"#FF6B35",fontWeight:700}}>{order.id} · {order.buyer}</div>
+                    <div style={{fontSize:10,color:"#60A5FA"}}>PO: {order.poNo} | {order.styleNo}</div>
+                    <div style={{fontSize:13,fontWeight:700,margin:"2px 0"}}>{stage.icon} {stage.label}</div>
+                    {pctS>0&&<div style={{fontSize:10,color:"#94A3B8"}}>{fmt(actual)}/{fmt(target)} pcs ({pctS}%)</div>}
+                    {data.notes&&<div style={{fontSize:10,color:"#EF4444",marginTop:3}}>📌 {data.notes}</div>}
+                  </div>;
+                })}
+              </div>;
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* BOTTOM NAV */}
+      <div style={{position:"fixed",bottom:0,left:0,right:0,background:"rgba(10,18,28,0.97)",borderTop:"1px solid rgba(255,255,255,0.08)",display:"flex",backdropFilter:"blur(12px)",zIndex:200}}>
+        {[{id:"dashboard",icon:"📊",label:"Home"},{id:"orders",icon:"📋",label:"Orders"},{id:"mywork",icon:"👤",label:"My Work"},{id:"kanban",icon:"🗂️",label:"Kanban"}].map(t=>(
+          <button key={t.id} onClick={()=>{setView(t.id);setSelOrder(null);setEditData(null);}} style={{flex:1,background:"none",border:"none",cursor:"pointer",padding:"9px 4px 7px",display:"flex",flexDirection:"column",alignItems:"center",gap:2}}>
+            <span style={{fontSize:19}}>{t.icon}</span>
+            <span style={{fontSize:9,fontWeight:700,color:view===t.id?teamColor:"#475569"}}>{t.label}</span>
+            {view===t.id&&<div style={{width:18,height:2,background:teamColor,borderRadius:99}}/>}
+          </button>
+        ))}
+      </div>
+
+      {/* PERFORMANCE MODAL */}
+      {perfModal&&(()=>{
+        const o=orders.find(x=>x.id===perfModal);
+        if(!o)return null;
+        const perfData=getPerfData(o);
+        const totalActual=perfData.reduce((s,p)=>s+(p.actual||0),0);
+        const avgPct=perfData.length?Math.round(perfData.reduce((s,p)=>s+p.pct,0)/perfData.length):0;
+        return<div onClick={()=>setPerfModal(null)} style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.85)",display:"flex",alignItems:"flex-end",zIndex:500}}>
+          <div onClick={e=>e.stopPropagation()} style={{background:"#162032",borderRadius:"20px 20px 0 0",padding:"20px 16px 36px",width:"100%",maxWidth:720,margin:"0 auto",animation:"fadeUp 0.25s",maxHeight:"90vh",overflowY:"auto"}}>
+            <div style={{fontSize:16,fontWeight:700,marginBottom:4}}>📊 Performance Report</div>
+            <div style={{fontSize:11,color:"#64748B",marginBottom:14}}>{o.id} · {o.buyer} · PO: {o.poNo} · Style: {o.styleNo}</div>
+            {/* Overall */}
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:8,marginBottom:16}}>
+              {[["Target",fmt(o.qty)+" pcs","#60A5FA"],["Avg Performance",avgPct+"%","#FFD93D"],["Overall",totalProgress(o)+"%","#FF6B35"]].map(([l,v,c])=>(
+                <div key={l} style={{background:`${c}15`,border:`1px solid ${c}33`,borderRadius:12,padding:"10px",textAlign:"center"}}>
+                  <div style={{fontSize:20,fontWeight:800,color:c}}>{v}</div>
+                  <div style={{fontSize:10,color:"#64748B"}}>{l}</div>
+                </div>
+              ))}
+            </div>
+            {/* Stage-wise */}
+            <div style={{fontSize:10,fontWeight:700,color:"#64748B",marginBottom:8,textTransform:"uppercase",letterSpacing:1}}>Stage-wise Performance</div>
+            {perfData.map(({stage,st,target,actual,pct,status},i)=>{
+              const statusObj=STATUS_OPTIONS.find(s=>s.id===status)||STATUS_OPTIONS[0];
+              const dc=DEPTS[stage.dept]?.color||"#888";
+              return<div key={i} style={{marginBottom:8,padding:"10px 12px",background:"rgba(255,255,255,0.04)",borderRadius:11,borderLeft:`3px solid ${dc}`}}>
+                <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:5}}>
+                  <div style={{fontSize:12,fontWeight:700}}>{stage.icon} {stage.label}</div>
+                  <span style={{fontSize:10,background:statusObj.bg,color:statusObj.color,borderRadius:20,padding:"2px 8px",fontWeight:600}}>{statusObj.emoji} {statusObj.label}</span>
+                </div>
+                <div style={{display:"flex",justifyContent:"space-between",fontSize:11,marginBottom:4}}>
+                  <span style={{color:"#64748B"}}>Target: <b style={{color:"#E2EAF4"}}>{fmt(target)} pcs</b></span>
+                  <span style={{color:"#64748B"}}>Actual: <b style={{color:pct>=100?"#22C55E":pct>=50?"#FFD93D":"#F87171"}}>{fmt(actual)} pcs</b></span>
+                  <b style={{color:pct>=100?"#22C55E":pct>=50?"#FFD93D":"#F87171"}}>{pct}%</b>
+                </div>
+                <div style={{background:"rgba(255,255,255,0.08)",borderRadius:99,height:6,overflow:"hidden"}}>
+                  <div style={{width:pct+"%",height:"100%",background:pct>=100?"#22C55E":pct>=50?"#FFD93D":"#F87171",borderRadius:99,transition:"width 0.4s"}}/>
+                </div>
+                {st.updatedBy&&<div style={{fontSize:9,color:"#475569",marginTop:4}}>Updated by {st.updatedBy} · {st.updatedAt}</div>}
+              </div>;
+            })}
+            <button onClick={()=>setPerfModal(null)} style={{width:"100%",background:"rgba(255,255,255,0.07)",border:"none",borderRadius:12,color:"#94A3B8",padding:12,cursor:"pointer",fontWeight:600,marginTop:6}}>Close</button>
+          </div>
+        </div>;
+      })()}
+
+      {/* NEW ORDER MODAL */}
+      {newOrderForm&&<div onClick={()=>setNOF(false)} style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.8)",display:"flex",alignItems:"flex-end",zIndex:500}}>
+        <div onClick={e=>e.stopPropagation()} style={{background:"#162032",borderRadius:"20px 20px 0 0",padding:"22px 18px 36px",width:"100%",maxWidth:720,margin:"0 auto",animation:"fadeUp 0.25s"}}>
+          <div style={{fontSize:17,fontWeight:700,marginBottom:16}}>🧶 Naya Order</div>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
+            {[["buyer","Buyer Name","text",2],["poNo","PO Number","text",1],["styleNo","Style Number","text",1],["styleName","Style Name","text",2],["qty","Quantity (pcs)","number",1],["shipDate","Ship Date","date",1]].map(([k,l,t,span])=>(
+              <div key={k} style={{gridColumn:`span ${span}`}}><label style={{fontSize:10,color:"#94A3B8",fontWeight:700,display:"block",marginBottom:5}}>{l}{["buyer","poNo","styleNo","qty","shipDate"].includes(k)&&<span style={{color:"#EF4444"}}> *</span>}</label><input type={t} value={newOrder[k]||""} onChange={e=>setNewOrder({...newOrder,[k]:e.target.value})} style={{width:"100%",background:"rgba(255,255,255,0.07)",border:"1px solid rgba(255,255,255,0.12)",borderRadius:9,padding:"11px 12px",color:"#E2EAF4",fontSize:13,outline:"none"}}/></div>
+            ))}
+          </div>
+          <div style={{display:"flex",gap:10,marginTop:14}}>
+            <button onClick={()=>setNOF(false)} style={{flex:1,background:"rgba(255,255,255,0.07)",border:"none",borderRadius:12,color:"#94A3B8",padding:12,cursor:"pointer",fontWeight:600}}>Cancel</button>
+            <button onClick={createOrder} style={{flex:2,background:"linear-gradient(135deg,#FF6B35,#FF8C42)",border:"none",borderRadius:12,color:"#fff",padding:12,cursor:"pointer",fontWeight:700,fontSize:14}}>Create ✅</button>
+          </div>
+        </div>
+      </div>}
+
+      {/* CONSUMPTION MODAL */}
+      {consumpModal&&(()=>{
+        const o=orders.find(x=>x.id===consumpModal);
+        return<div onClick={()=>setConsumpModal(false)} style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.85)",display:"flex",alignItems:"flex-end",zIndex:500}}>
+          <div onClick={e=>e.stopPropagation()} style={{background:"#162032",borderRadius:"20px 20px 0 0",padding:"20px 16px 36px",width:"100%",maxWidth:720,margin:"0 auto",animation:"fadeUp 0.25s",maxHeight:"92vh",overflowY:"auto"}}>
+            <div style={{fontSize:16,fontWeight:700,marginBottom:2}}>📊 Consumption Sheet</div>
+            <div style={{fontSize:11,color:"#64748B",marginBottom:14}}>{o?.id} · {o?.buyer} · PO: {o?.poNo} · {o?.qty?.toLocaleString()} pcs</div>
+            {consumpItems.map((item,i)=>{
+              const tc=TYPES.find(t=>t.id===item.type)?.color||"#60A5FA",total=calcTotal(item.perPc,o?.qty);
+              return<div key={item.id} style={{background:"rgba(255,255,255,0.04)",border:`1px solid ${tc}33`,borderRadius:13,padding:"12px",marginBottom:10,borderLeft:`3px solid ${tc}`}}>
+                <div style={{display:"flex",justifyContent:"space-between",marginBottom:8}}>
+                  <div style={{display:"flex",gap:5,flexWrap:"wrap"}}>
+                    {TYPES.map(t=><button key={t.id} onClick={()=>{const u=[...consumpItems];u[i]={...u[i],type:t.id,unit:t.unit};setConsumpItems(u);}} style={{padding:"4px 10px",borderRadius:20,border:"none",cursor:"pointer",fontSize:10,fontWeight:700,background:item.type===t.id?t.color:"rgba(255,255,255,0.07)",color:item.type===t.id?"#fff":"#94A3B8"}}>{t.label}</button>)}
+                  </div>
+                  <button onClick={()=>setConsumpItems(consumpItems.filter((_,j)=>j!==i))} style={{background:"rgba(239,68,68,0.15)",border:"none",color:"#EF4444",borderRadius:7,padding:"4px 8px",cursor:"pointer",fontSize:12,fontWeight:700}}>✕</button>
+                </div>
+                <div style={{display:"grid",gridTemplateColumns:"2fr 1fr 1fr",gap:8}}>
+                  <div><label style={{fontSize:9,color:"#94A3B8",fontWeight:700,display:"block",marginBottom:4}}>NAME</label><input value={item.name||""} onChange={e=>{const u=[...consumpItems];u[i]={...u[i],name:e.target.value};setConsumpItems(u);}} placeholder={item.type==="trim"?"Button, Zip...":"Cotton Twill..."} style={{width:"100%",background:"rgba(255,255,255,0.07)",border:"1px solid rgba(255,255,255,0.12)",borderRadius:8,padding:"9px 10px",color:"#E2EAF4",fontSize:12,outline:"none"}}/></div>
+                  {item.type!=="trim"&&<div><label style={{fontSize:9,color:"#94A3B8",fontWeight:700,display:"block",marginBottom:4}}>COLOUR</label><input value={item.color||""} onChange={e=>{const u=[...consumpItems];u[i]={...u[i],color:e.target.value};setConsumpItems(u);}} placeholder="Navy" style={{width:"100%",background:"rgba(255,255,255,0.07)",border:"1px solid rgba(255,255,255,0.12)",borderRadius:8,padding:"9px 10px",color:"#E2EAF4",fontSize:12,outline:"none"}}/></div>}
+                  <div><label style={{fontSize:9,color:"#94A3B8",fontWeight:700,display:"block",marginBottom:4}}>PER PC</label><input type="number" step="0.01" value={item.perPc||""} onChange={e=>{const u=[...consumpItems];u[i]={...u[i],perPc:e.target.value};setConsumpItems(u);}} placeholder="0.00" style={{width:"100%",background:"rgba(255,255,255,0.07)",border:"1px solid rgba(255,255,255,0.12)",borderRadius:8,padding:"9px 10px",color:"#E2EAF4",fontSize:12,outline:"none"}}/></div>
+                </div>
+                {total&&<div style={{marginTop:8,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+                  <span style={{fontSize:11,color:"#64748B"}}>Total Required:</span>
+                  <span style={{fontSize:13,color:tc,fontWeight:800}}>{fmt(total)} {item.unit}</span>
+                </div>}
+              </div>;
+            })}
+            <button onClick={()=>setConsumpItems([...consumpItems,blankItem()])} style={{width:"100%",background:"rgba(255,255,255,0.05)",border:"1px dashed rgba(255,255,255,0.2)",color:"#94A3B8",borderRadius:10,padding:10,cursor:"pointer",fontSize:12,fontWeight:600,marginBottom:14}}>+ Naya Material Add Karo</button>
+            {consumpItems.filter(c=>c.perPc&&c.name).length>0&&<div style={{background:"rgba(255,107,53,0.08)",border:"1px solid rgba(255,107,53,0.2)",borderRadius:10,padding:"10px 12px",marginBottom:14}}>
+              <div style={{fontSize:10,color:"#FF6B35",fontWeight:700,marginBottom:6}}>📦 TOTAL MATERIAL SUMMARY</div>
+              {consumpItems.filter(c=>c.perPc&&c.name).map((c,i)=>{
+                const tc=TYPES.find(t=>t.id===c.type)?.color||"#60A5FA";
+                return<div key={i} style={{display:"flex",justifyContent:"space-between",fontSize:12,marginBottom:4,padding:"4px 0",borderBottom:"1px solid rgba(255,255,255,0.05)"}}>
+                  <span style={{color:"#94A3B8"}}>{c.name}{c.color?` (${c.color})`:""}</span>
+                  <span style={{color:tc,fontWeight:700}}>{fmt(calcTotal(c.perPc,o?.qty))} {c.unit}</span>
+                </div>;
+              })}
+            </div>}
+            <div style={{display:"flex",gap:10}}>
+              <button onClick={()=>setConsumpModal(false)} style={{flex:1,background:"rgba(255,255,255,0.07)",border:"none",borderRadius:12,color:"#94A3B8",padding:12,cursor:"pointer",fontWeight:600}}>Cancel</button>
+              <button onClick={saveConsumption} style={{flex:2,background:"linear-gradient(135deg,#FF6B35,#FF8C42)",border:"none",borderRadius:12,color:"#fff",padding:12,cursor:"pointer",fontWeight:700,fontSize:14}}>Save ✅</button>
+            </div>
+          </div>
+        </div>;
+      })()}
+
+      {/* EDIT STAGE MODAL */}
+      {editData&&(()=>{
+        const stage=STAGES.find(s=>s.id===editData.stageId),dc=DEPTS[stage?.dept]?.color||"#FF6B35";
+        const nextStg=getNextStage(editData.stageId);
+        return<div onClick={()=>setEditData(null)} style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.85)",display:"flex",alignItems:"flex-end",zIndex:500}}>
+          <div onClick={e=>e.stopPropagation()} style={{background:"#162032",borderRadius:"20px 20px 0 0",padding:"20px 16px 36px",width:"100%",maxWidth:720,margin:"0 auto",animation:"fadeUp 0.25s",maxHeight:"92vh",overflowY:"auto"}}>
+            <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:12}}>
+              <div style={{width:32,height:32,borderRadius:9,background:dc+"33",display:"flex",alignItems:"center",justifyContent:"center",fontSize:18}}>{stage?.icon}</div>
+              <div><div style={{fontSize:15,fontWeight:700}}>{stage?.label}</div><div style={{fontSize:10,color:dc}}>{DEPTS[stage?.dept]?.label} · {editData.orderId}</div></div>
+            </div>
+            {nextStg&&<div style={{background:"rgba(59,130,246,0.08)",border:"1px solid rgba(59,130,246,0.2)",borderRadius:10,padding:"8px 12px",marginBottom:12,fontSize:11,color:"#60A5FA"}}>💡 Done karne par auto-alert jayega: <b>{DEPTS[nextStg.dept]?.label}</b> → {nextStg.label}</div>}
+
+            <label style={{fontSize:10,color:"#94A3B8",fontWeight:700,display:"block",marginBottom:7}}>STATUS</label>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:7,marginBottom:14}}>
+              {STATUS_OPTIONS.map(s=><button key={s.id} onClick={()=>setEditData({...editData,stage:{...editData.stage,status:s.id}})} style={{padding:"11px",borderRadius:11,border:`2px solid ${editData.stage.status===s.id?s.color:"transparent"}`,background:editData.stage.status===s.id?s.bg:"rgba(255,255,255,0.05)",color:editData.stage.status===s.id?s.color:"#94A3B8",cursor:"pointer",fontWeight:700,fontSize:13}}>{s.emoji} {s.label}</button>)}
+            </div>
+
+            {/* ACTUAL QUANTITY */}
+            <div style={{background:"rgba(255,107,53,0.08)",border:"1px solid rgba(255,107,53,0.2)",borderRadius:11,padding:"11px 12px",marginBottom:14}}>
+              <label style={{fontSize:10,color:"#FF6B35",fontWeight:700,display:"block",marginBottom:5}}>📦 ACTUAL QUANTITY COMPLETED (pcs)</label>
+              <input type="number" value={editData.stage.actualQty||""} onChange={e=>setEditData({...editData,stage:{...editData.stage,actualQty:e.target.value}})} placeholder="Kitne pieces actually ho gaye..." style={{width:"100%",background:"rgba(255,107,53,0.08)",border:"1px solid rgba(255,107,53,0.25)",borderRadius:9,padding:"11px 12px",color:"#E2EAF4",fontSize:14,outline:"none",fontWeight:600}}/>
+              <div style={{fontSize:10,color:"#64748B",marginTop:4}}>Target: {orders.find(o=>o.id===editData.orderId)?.qty?.toLocaleString()} pcs</div>
+            </div>
+
+            {stage?.dept==="fabric_store"&&<div style={{background:"rgba(96,165,250,0.08)",border:"1px solid rgba(96,165,250,0.2)",borderRadius:11,padding:"11px 12px",marginBottom:12}}>
+              <div style={{fontSize:10,color:"#60A5FA",fontWeight:700,marginBottom:8}}>🏪 {stage.id==="fabric_received"?"FABRIC RECEIVED":"FABRIC ISSUED"}</div>
+              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
+                {(stage.id==="fabric_received"?[["fabricReceived","Meters Received"],["fabricBalance","Balance"]]:[ ["fabricIssued","Meters Issued"],["fabricBalance","Remaining"]]).map(([k,l])=>(
+                  <div key={k}><label style={{fontSize:9,color:"#60A5FA",fontWeight:600,display:"block",marginBottom:4}}>{l}</label><input type="number" value={editData.stage[k]||""} onChange={e=>setEditData({...editData,stage:{...editData.stage,[k]:e.target.value}})} style={{width:"100%",background:"rgba(96,165,250,0.08)",border:"1px solid rgba(96,165,250,0.25)",borderRadius:8,padding:"9px 10px",color:"#E2EAF4",fontSize:13,outline:"none"}}/></div>
+                ))}
+              </div>
+            </div>}
+            {stage?.dept==="trims_store"&&<div style={{background:"rgba(167,139,250,0.08)",border:"1px solid rgba(167,139,250,0.2)",borderRadius:11,padding:"11px 12px",marginBottom:12}}>
+              <div style={{fontSize:10,color:"#A78BFA",fontWeight:700,marginBottom:8}}>🔘 {stage.id==="trims_received"?"TRIMS RECEIVED":"TRIMS ISSUED"}</div>
+              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
+                {(stage.id==="trims_received"?[["trimsReceived","Qty Received"],["trimsBalance","Balance"]]:[ ["trimsIssued","Qty Issued"],["trimsBalance","Remaining"]]).map(([k,l])=>(
+                  <div key={k}><label style={{fontSize:9,color:"#A78BFA",fontWeight:600,display:"block",marginBottom:4}}>{l}</label><input type="number" value={editData.stage[k]||""} onChange={e=>setEditData({...editData,stage:{...editData.stage,[k]:e.target.value}})} style={{width:"100%",background:"rgba(167,139,250,0.08)",border:"1px solid rgba(167,139,250,0.25)",borderRadius:8,padding:"9px 10px",color:"#E2EAF4",fontSize:13,outline:"none"}}/></div>
+                ))}
+              </div>
+            </div>}
+            {stage?.jobwork&&<div style={{background:"rgba(244,114,182,0.08)",border:"1px solid rgba(244,114,182,0.2)",borderRadius:11,padding:"11px 12px",marginBottom:12}}>
+              <div style={{fontSize:10,color:"#F472B6",fontWeight:700,marginBottom:8}}>🏭 JOB WORK</div>
+              <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
+                {[["vendor","Vendor Name",2],["jwQty","Qty Sent",1],["jwReceived","Qty Back",1]].map(([k,l,span])=>(
+                  <div key={k} style={{gridColumn:`span ${span}`}}><label style={{fontSize:9,color:"#F472B6",fontWeight:600,display:"block",marginBottom:4}}>{l}</label><input type={k==="vendor"?"text":"number"} value={editData.stage[k]||""} onChange={e=>setEditData({...editData,stage:{...editData.stage,[k]:e.target.value}})} style={{width:"100%",background:"rgba(244,114,182,0.08)",border:"1px solid rgba(244,114,182,0.25)",borderRadius:8,padding:"9px 10px",color:"#E2EAF4",fontSize:13,outline:"none"}}/></div>
+                ))}
+              </div>
+            </div>}
+
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:12}}>
+              {[["startDate","Start Date"],["endDate","Due Date"]].map(([k,l])=>(
+                <div key={k}><label style={{fontSize:10,color:"#94A3B8",fontWeight:700,display:"block",marginBottom:5}}>{l}</label><input type="date" value={editData.stage[k]||""} onChange={e=>setEditData({...editData,stage:{...editData.stage,[k]:e.target.value}})} style={{width:"100%",background:"rgba(255,255,255,0.07)",border:"1px solid rgba(255,255,255,0.12)",borderRadius:9,padding:"10px 11px",color:"#E2EAF4",fontSize:12,outline:"none"}}/></div>
+              ))}
+            </div>
+            <div style={{marginBottom:16}}><label style={{fontSize:10,color:"#94A3B8",fontWeight:700,display:"block",marginBottom:5}}>NOTES</label><textarea rows={2} value={editData.stage.notes||""} onChange={e=>setEditData({...editData,stage:{...editData.stage,notes:e.target.value}})} placeholder="Koi problem ya remark..." style={{width:"100%",background:"rgba(255,255,255,0.07)",border:"1px solid rgba(255,255,255,0.12)",borderRadius:9,padding:"10px 11px",color:"#E2EAF4",fontSize:13,outline:"none",resize:"none"}}/></div>
+            <div style={{display:"flex",gap:9}}>
+              <button onClick={()=>setEditData(null)} style={{flex:1,background:"rgba(255,255,255,0.07)",border:"none",borderRadius:11,color:"#94A3B8",padding:12,cursor:"pointer",fontWeight:600}}>Cancel</button>
+              <button onClick={saveStage} style={{flex:2,background:`linear-gradient(135deg,${dc},${dc}bb)`,border:"none",borderRadius:11,color:"#fff",padding:12,cursor:"pointer",fontWeight:700,fontSize:14}}>Save ✅</button>
+            </div>
+          </div>
+        </div>;
+      })()}
+    </div>
+  );
+}
+ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App));
+</script>
+</body>
+</html>
